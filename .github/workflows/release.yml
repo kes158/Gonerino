@@ -51,11 +51,29 @@ jobs:
       - name: Build packages
         run: gmake package FINALPACKAGE=1
 
+      - name: Replace existing release for this version
+        # 버전이 그대로여서 v<버전> 릴리스·태그가 이미 있으면, 지우고 지금 커밋으로 다시 만든다 (덮어쓰기).
+        # 태그 이름은 같지만 릴리스가 새로 만들어져 릴리스 ID 가 바뀌므로,
+        # kes158/YouTube-IPA 의 Gonerino 캐시(gonerino-<릴리스 ID>)가 새 deb 를 받게 된다.
+        # 빌드가 끝난 뒤에만 지우므로, 빌드가 실패하면 기존 릴리스는 그대로 남는다.
+        run: |
+          TAG="v${{ env.VERSION }}"
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "기존 릴리스 $TAG 를 지우고 다시 만듭니다"
+            gh release delete "$TAG" --repo "$GITHUB_REPOSITORY" --cleanup-tag --yes
+          fi
+          # 릴리스 없이 태그만 남아 있으면 그 태그도 지움 (새 태그가 지금 커밋을 가리키도록)
+          if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" >/dev/null 2>&1; then
+            echo "남아 있는 태그 $TAG 를 지웁니다"
+            gh api -X DELETE "repos/$GITHUB_REPOSITORY/git/refs/tags/$TAG"
+          fi
+
       - name: Create GitHub Release
         id: create_release
         uses: softprops/action-gh-release@v3
         with:
           tag_name: v${{ env.VERSION }}
+          target_commitish: ${{ github.sha }}
           name: ${{ env.VERSION }}
           files: |
             packages/${{ env.ROOTLESS_DEB_FILE_NAME }}
