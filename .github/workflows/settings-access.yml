@@ -1,0 +1,19 @@
+name: Test settings access
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v6.0.3
+      - name: Check safe settings field access
+        run: |
+          xcrun clang -fobjc-arc -framework Foundation -Iheaders \
+            sources/SettingsAccess.m tests/settings_access_harness.m \
+            -o /tmp/gonerino-settings-access-test
+          /tmp/gonerino-settings-access-test
