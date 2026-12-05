@@ -17,3 +17,21 @@ jobs:
             sources/SettingsAccess.m tests/settings_access_harness.m \
             -o /tmp/gonerino-settings-access-test
           /tmp/gonerino-settings-access-test
+
+  build:
+    needs: test
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v6.0.3
+      - uses: actions/setup-go@v7
+        with:
+          go-version: stable
+      - uses: Randomblock1/theos-action@v1.5
+      - name: Prepare headers and make
+        run: |
+          git clone --quiet --depth=1 https://github.com/PoomSmart/YouTubeHeader "$THEOS/include/YouTubeHeader"
+          brew install make
+      - name: Build Gonerino deb from source
+        run: |
+          gmake package FINALPACKAGE=1 THEOS_PACKAGE_SCHEME=rootless
+          test -n "$(find packages -maxdepth 1 -name '*.deb' -print -quit)"
