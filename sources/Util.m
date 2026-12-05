@@ -344,21 +344,6 @@ static id DirectArgumentValue(id object, NSString *selectorName, NSString *key)
     }
 }
 
-static BOOL HasCustomValueForKeyImplementation(id object)
-{
-    if (!object)
-        return NO;
-
-    SEL    selector     = @selector(valueForKey:);
-    Method objectMethod = class_getInstanceMethod(object_getClass(object), selector);
-    Method baseMethod   = class_getInstanceMethod([NSObject class], selector);
-    if (!objectMethod)
-        return NO;
-    if (!baseMethod)
-        return YES;
-    return method_getImplementation(objectMethod) != method_getImplementation(baseMethod);
-}
-
 static id DirectNamedValue(id object, NSString *key)
 {
     id value = DirectObjectValue(object, key);
@@ -368,24 +353,9 @@ static id DirectNamedValue(id object, NSString *key)
     value = DirectArgumentValue(object, @"propertyForKey:", key);
     if (value)
         return value;
-    value = DirectArgumentValue(object, @"elementForKey:", key);
-    if (value)
-        return value;
-    value = DirectArgumentValue(object, @"safeSwiftValueForKey:", key);
-    if (value)
-        return value;
-    value = DirectArgumentValue(object, @"safeValueForKey:", key);
-    if (value)
-        return value;
-    value = DirectArgumentValue(object, @"inputNamed:", key);
-    if (value)
-        return value;
-    value = DirectArgumentValue(object, @"outputNamed:", key);
-    if (value)
-        return value;
-    return HasCustomValueForKeyImplementation(object)
-               ? DirectArgumentValue(object, @"valueForKey:", key)
-               : nil;
+    // Feed lookups run on workers that YouTube can wait for synchronously.
+    // Avoid speculative KVC and system-wide category methods on feed objects.
+    return DirectArgumentValue(object, @"elementForKey:", key);
 }
 
 static NSString *TextAtom(id value)
