@@ -23,17 +23,26 @@ jobs:
         with:
           go-version: stable
 
-      - name: Prepare Theos
-        uses: Randomblock1/theos-action@v1.5
-
-      - name: Clone YouTubeHeader
+      - name: Prepare build tools
         run: |
-          git clone https://github.com/PoomSmart/YouTubeHeader $THEOS/include/YouTubeHeader
+          brew install make ldid dpkg
+          echo "$(brew --prefix make)/libexec/gnubin" >> "$GITHUB_PATH"
+          echo "THEOS=$GITHUB_WORKSPACE/theos" >> "$GITHUB_ENV"
 
-      - name: Prepare GNU Make
+      - name: Prepare Theos and iOS SDK
         run: |
-          brew install make
-          gmake --version
+          git clone --quiet --depth=1 --recurse-submodules https://github.com/roothide/theos.git "$THEOS"
+          git clone --quiet --depth=1 -n --filter=tree:0 https://github.com/Tonwalter888/iOS-SDKs.git iOS-SDKs
+          git -C iOS-SDKs sparse-checkout set --no-cone iPhoneOS18.6.sdk
+          git -C iOS-SDKs checkout
+          mv iOS-SDKs/iPhoneOS18.6.sdk "$THEOS/sdks/"
+          find "$THEOS/sdks" -iname '*.framework' -type d | while read -r framework; do
+            name=$(basename "$framework" .framework)
+            if [ ! -e "$framework/$name" ] && [ -e "$framework/$name.tbd" ]; then
+              ln -s "$name.tbd" "$framework/$name"
+            fi
+          done
+          git clone --quiet --depth=1 https://github.com/PoomSmart/YouTubeHeader.git "$THEOS/include/YouTubeHeader"
 
       - name: Extract Values
         run: |
@@ -49,12 +58,11 @@ jobs:
         run: go run scripts/generate_changelog.go --version "${{ env.VERSION }}"
 
       - name: Build packages
-        run: gmake package FINALPACKAGE=1
+        run: make package FINALPACKAGE=1 THEOS_PACKAGE_SCHEME=rootless
 
       - name: Replace existing release for this version
         # 버전이 그대로여서 v<버전> 릴리스·태그가 이미 있으면, 지우고 지금 커밋으로 다시 만든다 (덮어쓰기).
-        # 태그 이름은 같지만 릴리스가 새로 만들어져 릴리스 ID 가 바뀌므로,
-        # kes158/YouTube-IPA 의 Gonerino 캐시(gonerino-<릴리스 ID>)가 새 deb 를 받게 된다.
+        # IPA 워크플로는 최신 Gonerino 소스를 직접 빌드하고 커밋으로 캐시한다.
         # 빌드가 끝난 뒤에만 지우므로, 빌드가 실패하면 기존 릴리스는 그대로 남는다.
         run: |
           TAG="v${{ env.VERSION }}"
