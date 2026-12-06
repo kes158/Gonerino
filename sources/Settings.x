@@ -5,7 +5,6 @@
 #import "CustomSettings.h"
 #import "Localization.h"
 #import "Settings.h"
-#import "SettingsAccess.h"
 #import "Util.h"
 
 static void            *SettingsManagerAssociationKey   = &SettingsManagerAssociationKey;
@@ -128,6 +127,20 @@ static void InstallLegacySettingsCategoryHook(void)
 
 static void AssociateSettingsDestinationManager(UIViewController             *viewController,
                                                 YTSettingsSectionItemManager *manager);
+
+static id SettingsObjectValue(id object, NSString *key)
+{
+    if (!object || key.length == 0)
+        return nil;
+    @try
+    {
+        return [object valueForKey:key];
+    }
+    @catch (__unused NSException *exception)
+    {
+        return nil;
+    }
+}
 
 static id SettingsIvarObject(id object, const char *name)
 {
